@@ -24,9 +24,18 @@ jobs:
             echo "Using specified version: $VERSION"
           else
             echo "Fetching latest release..."
-            RELEASE_JSON=$(curl -s https://api.github.com/repos/aseprite/aseprite/releases/latest)
-            VERSION=$(echo "$RELEASE_JSON" | jq -r '.tag_name')
+            RELEASE_JSON=$(curl -sS -H "Authorization: Bearer ${{ github.token }}" https://api.github.com/repos/aseprite/aseprite/releases/latest)
+            VERSION=$(echo "$RELEASE_JSON" | jq -r '.tag_name // empty')
+            if [[ -z "$VERSION" || "$VERSION" == "null" ]]; then
+              echo "Release API lookup failed, falling back to git tags..."
+              VERSION=$(git ls-remote --tags --refs https://github.com/aseprite/aseprite.git | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)+$' | sort -V | tail -n 1)
+            fi
             echo "Latest version: $VERSION"
+          fi
+          
+          if [[ -z "$VERSION" || "$VERSION" == "null" ]]; then
+            echo "Could not determine Aseprite version" >&2
+            exit 1
           fi
           
           echo "version=$VERSION" >> $GITHUB_OUTPUT
